@@ -40,7 +40,7 @@
 
 constexpr uint32_t SWITCH_INTERVAL_MS = 2000U;
 
-DevLab_Relay relay(Wire, DevLab_Relay::DEFAULT_ADDRESS, I2C_CLOCK_HZ);
+DevLab_Relay relay;  // finds the module by itself
 
 void report(const char *action) {
   bool state = false;
@@ -57,6 +57,7 @@ void setup() {
   Serial.begin(115200);
   delay(500);
 
+  relay.setClock(I2C_CLOCK_HZ);
   if (!relay.beginRecovered(I2C_SDA, I2C_SCL, 20000, false)) {
     Serial.println("Relay module not found; check wiring, power and address");
     return;

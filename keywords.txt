@@ -19,6 +19,15 @@ off	KEYWORD2
 toggle	KEYWORD2
 set	KEYWORD2
 readState	KEYWORD2
+setAddress	KEYWORD2
+readAddress	KEYWORD2
+usesStoredAddress	KEYWORD2
+factoryReset	KEYWORD2
+restart	KEYWORD2
+factoryAddress	KEYWORD2
+connect	KEYWORD2
+isRelay	KEYWORD2
+setClock	KEYWORD2
 busReady	KEYWORD2
 isConnected	KEYWORD2
 deviceInfo	KEYWORD2
@@ -31,3 +40,4 @@ bus	KEYWORD2
 #######################################
 
 DEFAULT_ADDRESS	LITERAL1
+AUTO_ADDRESS	LITERAL1

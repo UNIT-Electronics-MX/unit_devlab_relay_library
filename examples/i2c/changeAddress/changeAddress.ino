@@ -1,11 +1,9 @@
 #include <Arduino.h>
 #include <Wire.h>
-#include <DevLabDDP.h>
-#include <DevLab_I2C_Orchestrator.h>
+#include <DevLab_Relay.h>
 
 #if defined(ARDUINO_ARCH_RP2040)
   /* Both pin pairs below use I2C0, exposed as Wire by these variants. */
-  #define I2C_BUS Wire
   #if defined(PIN_WIRE1_SDA) && defined(PIN_WIRE1_SCL) && \
       PIN_WIRE1_SDA == 24U && PIN_WIRE1_SCL == 25U
     /* Pulsar connector pins. Core 3.1.0 incorrectly assigns them to Wire1. */
@@ -16,27 +14,22 @@
   #endif
   constexpr uint32_t I2C_CLOCK_HZ = 100000U;
 #elif defined(ARDUINO_ARCH_ESP32)
-  #define I2C_BUS Wire
   constexpr uint8_t I2C_SDA = 6U, I2C_SCL = 7U;
   constexpr uint32_t I2C_CLOCK_HZ = 400000U;
 #elif defined(ARDUINO_ARCH_STM32)
-  #define I2C_BUS Wire
   // STM32duino: default I2C pins of the selected board.
   constexpr uint8_t I2C_SDA = SDA, I2C_SCL = SCL;
   constexpr uint32_t I2C_CLOCK_HZ = 400000U;
 #elif defined(ARDUINO_ARCH_AVR)
   // AVR has fixed I2C pins (Uno/Nano: A4/A5, Mega: 20/21, Leonardo: 2/3);
   // SDA/SCL come from the board variant and begin() ignores the pin numbers.
-  #define I2C_BUS Wire
   constexpr uint8_t I2C_SDA = SDA, I2C_SCL = SCL;
   constexpr uint32_t I2C_CLOCK_HZ = 100000U;  // 400 kHz falla con el level shifter en UNO
 #else
   #error "Use ESP32, RP2040/RP2350, STM32 or AVR"
 #endif
 
-constexpr uint16_t EXPECTED_DEVICE_ID = DevLabDDP::DEVICE_RELAY;
-DevLab_I2C_Orchestrator bus(I2C_BUS, I2C_CLOCK_HZ);
-DevLabDDP::Master master(bus, EXPECTED_DEVICE_ID);
+DevLab_Relay relay;
 String inputLine;
 
 bool parseAddress(const String &text, uint8_t &address) {
@@ -59,14 +52,18 @@ void scanBus() {
   bool found = false;
   Serial.println("Address  Sensor");
   for (uint8_t address = 0x08U; address <= 0x77U; ++address) {
-    if (!master.ping(address)) continue;
+    if (!relay.protocol().ping(address)) continue;
     found = true;
     printHexAddress(address);
     Serial.print("     ");
     DevLabDDP::DeviceInfo info;
-    Serial.println(master.identify(address, info)
-                       ? DevLabDDP::deviceName(info.deviceId)
-                       : "non-DDP");
+    if (!relay.protocol().identify(address, info)) {
+      Serial.println("non-DDP");
+    } else {
+      Serial.println(DevLab_Relay::isRelay(info.deviceId)
+                         ? "relay"
+                         : DevLabDDP::deviceName(info.deviceId));
+    }
   }
   if (!found) Serial.println("--       none");
 }
@@ -110,12 +107,11 @@ void processCommand(String line) {
     return;
   }
 
-  DevLabDDP::DeviceInfo info;
-  if (!master.matchesExpectedDevice(oldAddress, &info)) {
-    Serial.println("ERROR current address does not contain the expected DDP device");
+  if (!relay.connect(oldAddress)) {
+    Serial.println("ERROR current address does not contain a relay module");
     return;
   }
-  if (master.ping(newAddress)) {
+  if (relay.protocol().ping(newAddress)) {
     Serial.println("ERROR new address is already in use");
     return;
   }
@@ -126,7 +122,7 @@ void processCommand(String line) {
   printHexAddress(newAddress);
   Serial.println("...");
 
-  if (!master.setI2cAddress(oldAddress, newAddress)) {
+  if (!relay.setAddress(newAddress)) {
     Serial.println("ERROR address change failed");
     return;
   }
@@ -141,10 +137,9 @@ void setup() {
   Serial.begin(115200);
   delay(500);
 
-  bus.beginRecovered(I2C_SDA, I2C_SCL);
+  relay.setClock(I2C_CLOCK_HZ);
+  relay.beginRecovered(I2C_SDA, I2C_SCL);  // starts the bus even if none is found
 
-  Serial.print("Expected DDP device ID: 0x");
-  Serial.println(EXPECTED_DEVICE_ID, HEX);
   printHelp();
   scanBus();
 }

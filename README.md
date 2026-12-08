@@ -1,25 +1,27 @@
 # DevLab_Relay
 
-Arduino library for the I2C relay module using the DevLab Device Protocol
+Arduino library for the I2C relay modules using the DevLab Device Protocol
 (DDP) over I2C.
 
-The module exposes relay on, off and toggle commands and reports the relay
-state back. This library wraps the shared
-[`DevLabDDP`](https://github.com/UNIT-Electronics-MX/unit_devlab_ddp_library)
-master and the
-[`DevLab_Interface`](https://github.com/UNIT-Electronics-MX/unit_devlab_interface_library)
-`DevLab_I2C_Orchestrator` bus class into a single `DevLab_Relay` object.
+`DevLab_Relay` recognizes the module by its Device ID, so the same code works
+with every relay module:
 
-Compatible with ESP32, RP2040/RP2350, STM32, AVR and Arduino-compatible platforms.
+| Module | Device ID | Factory address |
+|---|---|---|
+| I2C relay | `0x0108` | `0x28` |
+| UE0161 | `0x011B` | `0x3B` |
+
+By default `begin()` looks for a relay at `0x28` and then at `0x3B`. Pass an
+address to the constructor if you changed it, or if several relays share the bus.
 
 ---
 
 # Features
 
-- Device identification (Device ID `0x0108`) before any command
+- Device identification (`0x0108` or `0x011B`) before any command
 - `on()`, `off()`, `toggle()` and `set(bool)` with the resulting state returned
 - `readState()` to query the relay at any time
-- I2C address scan and reassignment (`0x08` to `0x77`), default address `0x28`
+- I2C address reassignment (`0x08` to `0x77`), factory reset and restart
 - Bus recovery (`beginRecovered`) for a slave left mid-transaction
 - Supports custom I2C pins and clock speed
 
@@ -50,7 +52,7 @@ Compatible with ESP32, RP2040/RP2350, STM32, AVR and Arduino-compatible platform
 #include <Wire.h>
 #include <DevLab_Relay.h>
 
-DevLab_Relay relay(Wire, DevLab_Relay::DEFAULT_ADDRESS, 400000);
+DevLab_Relay relay;
 
 void setup() {
   Serial.begin(115200);
@@ -73,16 +75,31 @@ void loop() {
 
 ---
 
+# UE0161 notes
+
+The module needs 5 V on VIN, and it has no SDA or SCL pull-up resistors of its
+own. Its button and external RELAY input also drive the coil, but the module
+cannot sense them, so `readState()` only reports what was requested over I2C.
+
+---
+
 # API
 
 | Method | Description |
 |---|---|
-| `DevLab_Relay(wire, address, clock)` | Create the object (default `Wire`, `0x28`, 400 kHz). |
-| `begin()` / `begin(sda, scl, clock)` | Start the bus and verify the device. |
+| `DevLab_Relay(wire, address, clock)` | Create the object (default `Wire`, automatic address, 400 kHz). |
+| `begin()` / `begin(sda, scl, clock)` | Start the bus, find the relay and verify it. |
+| `setClock(hz)` | I2C speed, before `begin` (default 400 kHz). |
+| `connect(address)` | Switch to the relay at another address. |
 | `beginRecovered(sda, scl, timeoutUs, restart)` | Same, clearing a stuck bus first. |
 | `on(&state)` / `off(&state)` / `toggle(&state)` | Send the command; `state` is optional. |
 | `set(enabled, &state)` | `on` or `off` depending on `enabled`. |
 | `readState(state)` | Read the current relay state (`true` = on). |
+| `setAddress(newAddress)` | Store a new address; the module restarts. |
+| `readAddress(address)` | Address reported by the module. |
+| `usesStoredAddress(stored)` | `true` if the address comes from flash. |
+| `factoryReset()` | Restore the factory address and restart. |
+| `restart()` | Restart the module. The relay turns off. |
 | `isConnected()` / `busReady()` | Result of the last `begin`. |
 | `deviceInfo()` / `printInfo(out)` | Identity reported by the module. |
 | `protocol()` / `bus()` | Access the underlying DDP master and I2C bus. |
