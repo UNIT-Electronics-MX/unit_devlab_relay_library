@@ -1,5 +1,14 @@
 #include "DevLab_Relay.h"
 
+/* UE0161 commands that are not part of the shared protocol. */
+static constexpr uint8_t CMD_SET_AUTO_MODE = 0x80U;
+static constexpr uint8_t CMD_GET_AUTO_MODE = 0x81U;
+static constexpr uint8_t CMD_SET_ON_THRESHOLD = 0x82U;
+static constexpr uint8_t CMD_GET_ON_THRESHOLD = 0x83U;
+static constexpr uint8_t CMD_SET_OFF_THRESHOLD = 0x84U;
+static constexpr uint8_t CMD_GET_OFF_THRESHOLD = 0x85U;
+static constexpr uint8_t CMD_GET_ANALOG_PERCENT = 0x86U;
+
 bool DevLab_Relay::connect(uint8_t address) {
     _verified = false;
     DevLabDDP::DeviceInfo info;
@@ -113,4 +122,77 @@ bool DevLab_Relay::factoryReset() {
 
 bool DevLab_Relay::restart() {
     return _verified && _ddp->reset(_address) && verifyAfterRestart();
+}
+
+bool DevLab_Relay::supportsPads() const {
+    return _verified && _info.deviceId == UE0161_ID &&
+           (_info.capabilities & DDP_CAP_ANALOG_INPUT) != 0U;
+}
+
+bool DevLab_Relay::supportsAutoMode() const {
+    return supportsPads() &&
+           (_info.firmwareMajor > 1U || (_info.firmwareMajor == 1U && _info.firmwareMinor >= 3U));
+}
+
+bool DevLab_Relay::readByte(uint8_t command, uint8_t &value) {
+    return _ddp->readCommand(_address, command, &value, 1U);
+}
+
+/* Two-byte setting: the command, then the value. */
+bool DevLab_Relay::writeSetting(uint8_t command, uint8_t value) {
+    uint8_t response = 0;
+    if (!readByte(command, response) || (response & 0x0FU) != DDP_STATUS_OK) return false;
+    if (!readByte(value, response)) return false;
+    delay(40U);  // the module writes its flash
+    return (response & 0x0FU) == DDP_STATUS_OK;
+}
+
+bool DevLab_Relay::readAnalog(uint16_t &value) {
+    uint8_t data[2];
+    if (!supportsPads() || !_ddp->readCommand(_address, CMD_READ_ADC0, data, 2U)) return false;
+    const uint16_t raw = (uint16_t)data[0] | ((uint16_t)data[1] << 8);
+    if (raw > 4095U) return false;  // ADC failure
+    value = raw;
+    return true;
+}
+
+bool DevLab_Relay::readAnalogPercent(uint8_t &percent) {
+    uint8_t value = 0;
+    if (!supportsAutoMode() || !readByte(CMD_GET_ANALOG_PERCENT, value) || value > 100U) return false;
+    percent = value;
+    return true;
+}
+
+bool DevLab_Relay::readRx(bool &high) {
+    uint8_t value = 0;
+    if (!supportsPads() || !readByte(CMD_READ_GPIO1, value)) return false;
+    high = value != 0U;
+    return true;
+}
+
+bool DevLab_Relay::setThresholds(uint8_t onPercent, uint8_t offPercent) {
+    if (onPercent > 100U || offPercent > 100U || onPercent == offPercent) return false;
+    bool automatic = false;
+    if (!readAutoMode(automatic)) return false;
+    /* Pause it so the module never acts on a half-written pair. */
+    if (automatic && !setAutoMode(false)) return false;
+    if (!writeSetting(CMD_SET_ON_THRESHOLD, onPercent) ||
+        !writeSetting(CMD_SET_OFF_THRESHOLD, offPercent)) return false;
+    return !automatic || setAutoMode(true);
+}
+
+bool DevLab_Relay::readThresholds(uint8_t &onPercent, uint8_t &offPercent) {
+    return supportsAutoMode() && readByte(CMD_GET_ON_THRESHOLD, onPercent) &&
+           readByte(CMD_GET_OFF_THRESHOLD, offPercent);
+}
+
+bool DevLab_Relay::setAutoMode(bool enabled) {
+    return supportsAutoMode() && writeSetting(CMD_SET_AUTO_MODE, enabled ? 1U : 0U);
+}
+
+bool DevLab_Relay::readAutoMode(bool &enabled) {
+    uint8_t value = 0;
+    if (!supportsAutoMode() || !readByte(CMD_GET_AUTO_MODE, value)) return false;
+    enabled = value != 0U;
+    return true;
 }

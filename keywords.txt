@@ -28,6 +28,15 @@ factoryAddress	KEYWORD2
 connect	KEYWORD2
 isRelay	KEYWORD2
 setClock	KEYWORD2
+supportsPads	KEYWORD2
+readAnalog	KEYWORD2
+readAnalogPercent	KEYWORD2
+readRx	KEYWORD2
+supportsAutoMode	KEYWORD2
+setThresholds	KEYWORD2
+readThresholds	KEYWORD2
+setAutoMode	KEYWORD2
+readAutoMode	KEYWORD2
 busReady	KEYWORD2
 isConnected	KEYWORD2
 deviceInfo	KEYWORD2

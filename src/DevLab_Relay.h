@@ -50,6 +50,23 @@ public:
     bool restart();
     uint8_t factoryAddress() const { return _factoryAddress; }
 
+    /* UE0161 only. All return false on a module or firmware without the feature.
+     * Pads: AN_SIG as analog input and RX as digital input (firmware 1.2). */
+    bool supportsPads() const;
+    bool readAnalog(uint16_t &value);          // 0..4095, relative to VSYS
+    bool readAnalogPercent(uint8_t &percent);  // 0..100 (firmware 1.3)
+    bool readRx(bool &high);
+
+    /* Automatic mode (firmware 1.3): the module switches the relay from AN_SIG.
+     * onPercent > offPercent energizes as the signal rises; onPercent <
+     * offPercent as it falls. The settings are kept in the module's flash.
+     * on(), off() and toggle() leave automatic mode. */
+    bool supportsAutoMode() const;
+    bool setThresholds(uint8_t onPercent, uint8_t offPercent);
+    bool readThresholds(uint8_t &onPercent, uint8_t &offPercent);
+    bool setAutoMode(bool enabled);
+    bool readAutoMode(bool &enabled);
+
     bool busReady() const { return _busReady; }
     bool isConnected() const { return _verified; }
     uint8_t address() const { return _address; }
@@ -64,6 +81,8 @@ private:
     static constexpr uint8_t UE0161_ADDRESS = 0x3BU;
 
     bool detect();
+    bool readByte(uint8_t command, uint8_t &value);
+    bool writeSetting(uint8_t command, uint8_t value);
     bool verifyAfterRestart();
 
     DevLab_I2C_Orchestrator _bus;

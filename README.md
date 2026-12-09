@@ -75,6 +75,20 @@ void loop() {
 
 ---
 
+# Automatic mode (UE0161, firmware 1.3)
+
+```cpp
+relay.setThresholds(70, 30);  // energize at 70 %, release at 30 %
+relay.setAutoMode(true);      // the module keeps doing it on its own
+```
+
+With `on` below `off` it works the other way round. The settings stay in the
+module's flash, so the relay can energize again after a reset. `on()`, `off()`
+and `toggle()` return to manual mode. Keep AN_SIG between GND and VSYS (about
+3 V), and do not enable the mode with the pad floating.
+
+---
+
 # UE0161 notes
 
 The module needs 5 V on VIN, and it has no SDA or SCL pull-up resistors of its
@@ -100,6 +114,11 @@ cannot sense them, so `readState()` only reports what was requested over I2C.
 | `usesStoredAddress(stored)` | `true` if the address comes from flash. |
 | `factoryReset()` | Restore the factory address and restart. |
 | `restart()` | Restart the module. The relay turns off. |
+| `readAnalog(value)` / `readAnalogPercent(pct)` | UE0161: AN_SIG level. |
+| `readRx(high)` | UE0161: level of the RX pad. |
+| `setThresholds(on, off)` / `readThresholds(on, off)` | UE0161: automatic mode limits, 0 to 100 %. |
+| `setAutoMode(enabled)` / `readAutoMode(enabled)` | UE0161: let the module drive the relay from AN_SIG. |
+| `supportsPads()` / `supportsAutoMode()` | Whether the module found has the feature. |
 | `isConnected()` / `busReady()` | Result of the last `begin`. |
 | `deviceInfo()` / `printInfo(out)` | Identity reported by the module. |
 | `protocol()` / `bus()` | Access the underlying DDP master and I2C bus. |
