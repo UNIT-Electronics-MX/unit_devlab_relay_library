@@ -109,10 +109,6 @@ cannot sense them, so `readState()` only reports what was requested over I2C.
 | `on(&state)` / `off(&state)` / `toggle(&state)` | Send the command; `state` is optional. |
 | `set(enabled, &state)` | `on` or `off` depending on `enabled`. |
 | `readState(state)` | Read the current relay state (`true` = on). |
-| `setAddress(newAddress)` | Store a new address; the module restarts. |
-| `readAddress(address)` | Address reported by the module. |
-| `usesStoredAddress(stored)` | `true` if the address comes from flash. |
-| `factoryReset()` | Restore the factory address and restart. |
 | `restart()` | Restart the module. The relay turns off. |
 | `readAnalog(value)` / `readAnalogPercent(pct)` | UE0161: AN_SIG level. |
 | `readRx(high)` | UE0161: level of the RX pad. |
@@ -127,6 +123,26 @@ All commands return `false` on an I2C error or if `begin` has not verified the
 device.
 
 ---
+
+# Address management
+
+These methods are the same in every DevLab library.
+
+| Method | Description | Writes to the module |
+| --- | --- | --- |
+| `address()` | Address this object talks to. | No |
+| `connect(address)` | Talk to the relay module at that address. | No |
+| `findDevices(list, maxCount)` | Addresses of the modules of this type; returns how many. | No |
+| `locate()` | Try the current address, otherwise search. Fails if there are zero or several. | No |
+| `readAddress(address)` | Address reported by the module. | No |
+| `usingStoredAddress(stored)` | Whether the address comes from flash. | No |
+| `changeAddress(newAddress)` | Store a new address (`0x08` to `0x77`). | Yes |
+| `resetFactoryAddress()` | Restore the factory address. | Yes |
+| `restart()` | Restart the module. | No |
+
+See the `i2c/findModule` and `i2c/changeAddress` examples.
+
+Old names still work but are deprecated: `setAddress()` is now `changeAddress()`, `factoryReset()` is now `resetFactoryAddress()`, `usesStoredAddress()` is now `usingStoredAddress()`.
 
 # License
 

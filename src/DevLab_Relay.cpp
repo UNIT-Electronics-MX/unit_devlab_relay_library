@@ -22,6 +22,26 @@ bool DevLab_Relay::connect(uint8_t address) {
     return (_verified = true);
 }
 
+uint8_t DevLab_Relay::findDevices(uint8_t *list, uint8_t maxCount) {
+    uint8_t count = 0U;
+    if (!_busReady) return count;
+    for (uint8_t address = 0x08U; address <= 0x77U && count < maxCount; ++address) {
+        DevLabDDP::DeviceInfo info;
+        if (_bus.ping(address) && _relayMaster.identify(address, info) && isRelay(info.deviceId)) {
+            list[count++] = address;
+        }
+    }
+    return count;
+}
+
+bool DevLab_Relay::locate() {
+    if (_address != AUTO_ADDRESS && connect(_address)) return true;
+
+    /* Adopt a relay found on the bus only when there is no ambiguity. */
+    uint8_t found[2];
+    return findDevices(found, 2U) == 1U && connect(found[0]);
+}
+
 void DevLab_Relay::setClock(uint32_t clock) {
     _clock = clock;
     _bus.setClock(clock);
@@ -86,7 +106,7 @@ bool DevLab_Relay::verifyAfterRestart() {
     return (_verified = _ddp->matchesExpectedDevice(_address, &_info));
 }
 
-bool DevLab_Relay::setAddress(uint8_t newAddress) {
+bool DevLab_Relay::changeAddress(uint8_t newAddress) {
     if (!_verified) return false;
     if (newAddress == _address) return true;
     if (!_ddp->setI2cAddress(_address, newAddress)) return false;
@@ -98,14 +118,14 @@ bool DevLab_Relay::readAddress(uint8_t &reportedAddress) {
     return _verified && _ddp->getI2cAddress(_address, reportedAddress);
 }
 
-bool DevLab_Relay::usesStoredAddress(bool &stored) {
+bool DevLab_Relay::usingStoredAddress(bool &stored) {
     uint8_t value = 0;
     if (!_verified || !_ddp->readCommand(_address, CMD_GET_I2C_STATUS, &value, 1U)) return false;
     stored = value != 0U;
     return true;
 }
 
-bool DevLab_Relay::factoryReset() {
+bool DevLab_Relay::resetFactoryAddress() {
     if (!_verified) return false;
     if (_address != _factoryAddress && _ddp->ping(_factoryAddress)) return false;
 

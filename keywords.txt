@@ -50,3 +50,8 @@ bus	KEYWORD2
 
 DEFAULT_ADDRESS	LITERAL1
 AUTO_ADDRESS	LITERAL1
+findDevices	KEYWORD2
+locate	KEYWORD2
+usingStoredAddress	KEYWORD2
+changeAddress	KEYWORD2
+resetFactoryAddress	KEYWORD2

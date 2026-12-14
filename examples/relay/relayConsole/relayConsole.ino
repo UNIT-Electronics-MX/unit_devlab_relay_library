@@ -40,7 +40,7 @@ void printState() {
 void printAddress() {
   uint8_t address = 0;
   bool stored = false;
-  if (!relay.readAddress(address) || !relay.usesStoredAddress(stored)) {
+  if (!relay.readAddress(address) || !relay.usingStoredAddress(stored)) {
     Serial.println("ERROR reading the address");
     return;
   }
@@ -78,7 +78,7 @@ void loop() {
     case 'i': printAddress(); break;
     case 'a': {
       const long value = strtol(line.c_str() + 1, nullptr, 16);
-      if (value < 0x08L || value > 0x77L || !relay.setAddress((uint8_t)value)) {
+      if (value < 0x08L || value > 0x77L || !relay.changeAddress((uint8_t)value)) {
         Serial.println("ERROR address not changed (use 08 to 77, and a free one)");
         break;
       }
@@ -86,7 +86,7 @@ void loop() {
       break;
     }
     case 'f':
-      if (!relay.factoryReset()) {
+      if (!relay.resetFactoryAddress()) {
         Serial.println("ERROR factory reset failed");
         break;
       }

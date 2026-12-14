@@ -11,6 +11,7 @@
 //   NC     -> NC_PIN
 //   RELAY  -> RELAY_IN_PIN, through a 1 kOhm resistor
 //   RST    -> RST_PIN (castellated pad)
+// On a 5 V board (AVR) add 2 kOhm from the RELAY pad to GND, after the 1 kOhm.
 #include <Arduino.h>
 #include <Wire.h>
 #include <DevLab_Relay.h>
@@ -22,6 +23,20 @@ constexpr int NO_PIN = 27;
 constexpr int NC_PIN = 29;
 constexpr int RELAY_IN_PIN = 23;
 constexpr int RST_PIN = 26;
+#elif defined(ARDUINO_ARCH_AVR)
+constexpr int SDA_PIN = SDA;
+constexpr int SCL_PIN = SCL;
+constexpr int NO_PIN = 4;
+constexpr int NC_PIN = 5;
+constexpr int RELAY_IN_PIN = 6;
+constexpr int RST_PIN = 3;
+#elif defined(ARDUINO_ARCH_STM32)
+constexpr int SDA_PIN = SDA;
+constexpr int SCL_PIN = SCL;
+constexpr int NO_PIN = PB3;
+constexpr int NC_PIN = PB4;
+constexpr int RELAY_IN_PIN = PB5;
+constexpr int RST_PIN = PB10;
 #else  // ESP32
 constexpr int SDA_PIN = 6;
 constexpr int SCL_PIN = 7;
@@ -39,6 +54,16 @@ constexpr uint32_t SETTLE_MS = 50;  // contact travel and bounce
 constexpr uint32_t BUTTON_TIMEOUT_MS = 15000;
 
 DevLab_Relay relay;  // finds the module by itself
+
+// Serial.printf() does not exist on AVR.
+void say(const char *format, ...) {
+  char text[96];
+  va_list args;
+  va_start(args, format);
+  vsnprintf(text, sizeof(text), format, args);
+  va_end(args);
+  Serial.print(text);
+}
 int failures = 0;
 
 bool readDeviceId() {
@@ -72,7 +97,7 @@ bool ncClosed() { return digitalRead(NC_PIN) == LOW; }
 bool contactsAre(bool energized) {
   const bool ok = noClosed() == energized && ncClosed() != energized;
   if (!ok) {
-    Serial.printf("        read NO=%s NC=%s\n", noClosed() ? "closed" : "open",
+    say("        read NO=%s NC=%s\n", noClosed() ? "closed" : "open",
                   ncClosed() ? "closed" : "open");
   }
   return ok;
@@ -98,7 +123,7 @@ bool testBus(uint32_t clockHz) {
   for (int i = 0; i < I2C_READS; ++i) {
     if (!readDeviceId()) ++errors;
   }
-  if (errors) Serial.printf("        %d of %d reads failed\n", errors, I2C_READS);
+  if (errors) say("        %d of %d reads failed\n", errors, I2C_READS);
   return errors == 0;
 }
 
@@ -124,7 +149,7 @@ void runTest() {
     return;
   }
   report("UE0161 found", true);
-  Serial.printf("        address 0x%02X\n", relay.address());
+  say("        address 0x%02X\n", relay.address());
   report("200 reads at 100 kHz", testBus(100000));
   report("200 reads at 400 kHz", testBus(400000));
   relay.bus().setClock(100000);
@@ -170,7 +195,7 @@ void runTest() {
   if (failures == 0) {
     Serial.println("RESULT: all pins OK");
   } else {
-    Serial.printf("RESULT: %d check(s) failed\n", failures);
+    say("RESULT: %d check(s) failed\n", failures);
   }
 }
 

@@ -8,6 +8,10 @@
  * Wiring: SDA, SCL, VIN (5 V) and GND as usual, plus
  *         module TX (J3 pin 3) -> UART_RX_PIN. The module only transmits.
  *
+ *   STM32: PA10 (USART1 RX)
+ *   AVR:   RX1 on boards with Serial1 (Mega 19, Leonardo 0). Uno/Nano: D10
+ *          with SoftwareSerial, which can lose characters at 115200 baud.
+ *
  * The module sends one line like this on every change and once a second:
  *         UE0161 fw=1.1 addr=0x3B relay=0
  */
@@ -29,8 +33,28 @@
   constexpr uint8_t I2C_SDA = 6U, I2C_SCL = 7U;
   #define MODULE_UART Serial1
   constexpr uint8_t UART_RX_PIN = 4U;
+#elif defined(ARDUINO_ARCH_STM32)
+  constexpr uint8_t I2C_SDA = SDA, I2C_SCL = SCL;
+  #if STM32_CORE_VERSION_MAJOR >= 3
+    Uart moduleSerial(PA10, PA9);  // RX, TX
+  #else
+    HardwareSerial moduleSerial(PA10, PA9);  // RX, TX
+  #endif
+  #define MODULE_UART moduleSerial
+  constexpr uint32_t UART_RX_PIN = PA10;
+#elif defined(ARDUINO_ARCH_AVR)
+  constexpr uint8_t I2C_SDA = SDA, I2C_SCL = SCL;
+  #if defined(HAVE_HWSERIAL1)
+    #define MODULE_UART Serial1
+    constexpr uint8_t UART_RX_PIN = 0U;  // the RX1 pin of the board
+  #else
+    #include <SoftwareSerial.h>
+    SoftwareSerial moduleSerial(10, 11);  // RX, TX
+    #define MODULE_UART moduleSerial
+    constexpr uint8_t UART_RX_PIN = 10U;
+  #endif
 #else
-  #error "This example needs a second serial port: use ESP32 or RP2040/RP2350"
+  #error "Use an ESP32, RP2040, RP2350, STM32, or AVR master"
 #endif
 
 constexpr uint32_t UART_TIMEOUT_MS = 2000U;  // the module reports at least once a second
@@ -99,8 +123,10 @@ void setup() {
 #if defined(ARDUINO_ARCH_RP2040)
   MODULE_UART.setFIFOSize(256);
   MODULE_UART.begin(115200);
-#else
+#elif defined(ARDUINO_ARCH_ESP32)
   MODULE_UART.begin(115200, SERIAL_8N1, UART_RX_PIN, -1);
+#else
+  MODULE_UART.begin(115200);
 #endif
 
   relay.setClock(100000);
@@ -110,7 +136,7 @@ void setup() {
     relay.printInfo(Serial);
     relay.off();
   }
-  Serial.print("Listening for UART on GPIO");
+  Serial.print("Listening for UART on pin ");
   Serial.println(UART_RX_PIN);
   Serial.println("1 = on, 0 = off, t = toggle");
   lastLineTime = millis();

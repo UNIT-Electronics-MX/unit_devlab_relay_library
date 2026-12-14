@@ -28,6 +28,13 @@ public:
     void setClock(uint32_t clock);
     /* Switch to the relay at another address, on the bus already started. */
     bool connect(uint8_t address);
+    /* Writes the addresses of the relay modules on the bus into list and
+     * returns how many it found (at most maxCount). */
+    uint8_t findDevices(uint8_t *list, uint8_t maxCount);
+    /* Connects to the relay even if its address was changed: tries the current
+     * address first and otherwise searches the bus. Returns false when no
+     * relay, or more than one, is found. */
+    bool locate();
     static bool isRelay(uint16_t deviceId) {
         return deviceId == DevLabDDP::DEVICE_RELAY || deviceId == UE0161_ID;
     }
@@ -43,10 +50,10 @@ public:
     /* I2C address, stored in the module's flash. Changing it or restoring the
      * factory one restarts the module, which turns the relay off. Both fail if
      * another device already answers at the destination address. */
-    bool setAddress(uint8_t newAddress);
+    bool changeAddress(uint8_t newAddress);
     bool readAddress(uint8_t &reportedAddress);
-    bool usesStoredAddress(bool &stored);
-    bool factoryReset();
+    bool usingStoredAddress(bool &stored);
+    bool resetFactoryAddress();
     bool restart();
     uint8_t factoryAddress() const { return _factoryAddress; }
 
@@ -72,6 +79,14 @@ public:
     uint8_t address() const { return _address; }
     const DevLabDDP::DeviceInfo &deviceInfo() const { return _info; }
     void printInfo(Print &out = Serial) const;
+
+    /* Old names, kept so existing sketches still build. */
+    __attribute__((deprecated("use changeAddress()")))
+    bool setAddress(uint8_t newAddress) { return changeAddress(newAddress); }
+    __attribute__((deprecated("use resetFactoryAddress()")))
+    bool factoryReset() { return resetFactoryAddress(); }
+    __attribute__((deprecated("use usingStoredAddress()")))
+    bool usesStoredAddress(bool &stored) { return usingStoredAddress(stored); }
 
     DevLabDDP::Master &protocol() { return *_ddp; }
     DevLab_I2C_Orchestrator &bus() { return _bus; }

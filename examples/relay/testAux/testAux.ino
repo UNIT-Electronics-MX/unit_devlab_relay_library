@@ -8,6 +8,9 @@
  * Wiring: SDA, SCL, VIN (5 V) and GND as usual, plus, each through 1 kOhm:
  *         AN_PIN -> AN_SIG (J3 pin 5)
  *         RX_PIN -> RX     (J3 pin 4)
+ *
+ * On a 5 V board (AVR) add 2 kOhm from each pad to GND, after the 1 kOhm, so
+ * the pads get 3.3 V and not 5 V.
  */
 
 #include <Arduino.h>
@@ -18,6 +21,14 @@
 constexpr int I2C_SDA = 24, I2C_SCL = 25;
 constexpr int AN_PIN = 23;
 constexpr int RX_PIN = 26;
+#elif defined(ARDUINO_ARCH_AVR)
+constexpr int I2C_SDA = SDA, I2C_SCL = SCL;
+constexpr int AN_PIN = 5;
+constexpr int RX_PIN = 6;
+#elif defined(ARDUINO_ARCH_STM32)
+constexpr int I2C_SDA = SDA, I2C_SCL = SCL;
+constexpr int AN_PIN = PB4;
+constexpr int RX_PIN = PB5;
 #else  // ESP32
 constexpr int I2C_SDA = 6, I2C_SCL = 7;
 constexpr int AN_PIN = 10;
@@ -28,6 +39,16 @@ constexpr uint16_t LOW_LIMIT = 200;    // out of 4095
 constexpr uint16_t HIGH_LIMIT = 3900;  // 3.3 V is above VSYS, so it saturates
 
 DevLab_Relay relay;
+
+// Serial.printf() does not exist on AVR.
+void say(const char *format, ...) {
+  char text[96];
+  va_list args;
+  va_start(args, format);
+  vsnprintf(text, sizeof(text), format, args);
+  va_end(args);
+  Serial.print(text);
+}
 int failures = 0;
 
 bool readAnalog(uint16_t &value) {
@@ -54,7 +75,7 @@ void check(bool analogHigh, bool rxHigh) {
   const bool analogOk = read && (analogHigh ? analog >= HIGH_LIMIT : analog <= LOW_LIMIT);
   const bool rxOk = read && level == (rxHigh ? 1 : 0);
 
-  Serial.printf("  %s  AN_SIG %s -> %4u    %s  RX %s -> %u\n",
+  say("  %s  AN_SIG %s -> %4u    %s  RX %s -> %u\n",
                 analogOk ? "OK  " : "FAIL", analogHigh ? "high" : "low ", analog,
                 rxOk ? "OK  " : "FAIL", rxHigh ? "high" : "low ", level);
   if (!analogOk) ++failures;
@@ -83,7 +104,7 @@ void runTest() {
   pinMode(RX_PIN, INPUT);
 
   if (failures == 0) Serial.println("RESULT: both pads OK");
-  else Serial.printf("RESULT: %d check(s) failed\n", failures);
+  else say("RESULT: %d check(s) failed\n", failures);
 }
 
 void setup() {

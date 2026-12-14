@@ -13,6 +13,12 @@
  * Wiring: VIN (5 V), GND, and
  *         UART_TX_PIN -> module RX (J3 pin 4), through 1 kOhm
  *         UART_RX_PIN <- module TX (J3 pin 3)
+ *
+ *   STM32: PA9 TX, PA10 RX (USART1)
+ *   AVR:   Serial1 on boards that have it (Mega 18/19, Leonardo 1/0). Uno/Nano:
+ *          D11 TX, D10 RX with SoftwareSerial, which can lose characters at
+ *          115200 baud. On a 5 V board lower TX to 3.3 V (add 2 kOhm from the
+ *          module RX pad to GND, after the 1 kOhm).
  */
 
 #include <Arduino.h>
@@ -22,8 +28,23 @@
 #elif defined(ARDUINO_ARCH_ESP32)
   #define MODULE_UART Serial1
   constexpr int UART_RX_PIN = 4, UART_TX_PIN = 5;
+#elif defined(ARDUINO_ARCH_STM32)
+  #if STM32_CORE_VERSION_MAJOR >= 3
+    Uart moduleSerial(PA10, PA9);  // RX, TX
+  #else
+    HardwareSerial moduleSerial(PA10, PA9);  // RX, TX
+  #endif
+  #define MODULE_UART moduleSerial
+#elif defined(ARDUINO_ARCH_AVR)
+  #if defined(HAVE_HWSERIAL1)
+    #define MODULE_UART Serial1
+  #else
+    #include <SoftwareSerial.h>
+    SoftwareSerial moduleSerial(10, 11);  // RX, TX
+    #define MODULE_UART moduleSerial
+  #endif
 #else
-  #error "This example needs a second serial port: use ESP32 or RP2040/RP2350"
+  #error "Use an ESP32, RP2040, RP2350, STM32, or AVR master"
 #endif
 
 String moduleLine;
@@ -95,8 +116,10 @@ void setup() {
 #if defined(ARDUINO_ARCH_RP2040)
   MODULE_UART.setFIFOSize(256);
   MODULE_UART.begin(115200);
-#else
+#elif defined(ARDUINO_ARCH_ESP32)
   MODULE_UART.begin(115200, SERIAL_8N1, UART_RX_PIN, UART_TX_PIN);
+#else
+  MODULE_UART.begin(115200);
 #endif
   printMenu();
 }
